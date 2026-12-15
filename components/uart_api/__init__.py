@@ -3,8 +3,10 @@ from esphome import pins
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.components import uart
-from esphome.const import CONF_ID
+from esphome.components.esp32 import add_idf_sdkconfig_option
+from esphome.const import CONF_ID, CONF_RX_BUFFER_SIZE, CONF_UART_ID
 from esphome.core import CORE
+import esphome.final_validate as fv
 
 DEPENDENCIES = ["api", "uart"]
 MULTI_CONF = False
@@ -17,6 +19,9 @@ CONF_OTA_PORT = "ota_port"
 CONF_RX_BUFFER_SIZE = "rx_buffer_size"
 CONF_DEBUG_ECHO = "debug_echo"
 CONF_STATUS_PIN = "status_pin"
+
+# Hold one full 8 KB OTA upload block while flash erase blocks the CPU.
+MIN_UART_RX_BUFFER_SIZE = 8192
 
 CONFIG_SCHEMA = (
     cv.Schema(
@@ -32,6 +37,25 @@ CONFIG_SCHEMA = (
     .extend(uart.UART_DEVICE_SCHEMA)
     .extend(cv.COMPONENT_SCHEMA)
 )
+
+def final_validate(config):
+    """Check that the referenced UART RX buffer is large enough for OTA."""
+    full_config = fv.full_config.get()
+    for uart_conf in full_config.get("uart", []):
+        if uart_conf[CONF_ID] == config[CONF_UART_ID]:
+            size = uart_conf[CONF_RX_BUFFER_SIZE]
+            if size < MIN_UART_RX_BUFFER_SIZE:
+                raise cv.Invalid(
+                    f"uart_api requires UART '{config[CONF_UART_ID]}' to have "
+                    f"rx_buffer_size of at least {MIN_UART_RX_BUFFER_SIZE} bytes "
+                    f"(currently {size} bytes); OTA can lose bytes during flash erase. "
+                    f"Set 'rx_buffer_size: {MIN_UART_RX_BUFFER_SIZE}' on the UART bus.",
+                    path=[CONF_UART_ID],
+                )
+            break
+
+
+FINAL_VALIDATE_SCHEMA = final_validate
 
 STUB_HEADER = """\
 #pragma once
@@ -81,6 +105,11 @@ async def to_code(config):
     cg.add(var.set_rx_buffer_size(config[CONF_RX_BUFFER_SIZE]))
     cg.add(var.set_debug_echo(config[CONF_DEBUG_ECHO]))
     cg.add_build_flag("-DUSE_ETHERNET")
+
+    # Keep receiving UART bytes while ESP32 OTA erases flash, so no bytes
+    # are lost from the 8 KB upload block (needed since ESPHome 2026.9).
+    if CORE.is_esp32 and not CORE.using_arduino:
+        add_idf_sdkconfig_option("CONFIG_UART_ISR_IN_IRAM", True)
 
     _patch_copy_src_tree()
 

@@ -37,7 +37,8 @@ uart:
   tx_pin: GPIO7
   rx_pin: GPIO6
   baud_rate: 230400
-  rx_buffer_size: 1024
+  # Hold one full 8 KB OTA upload block while the CPU is blocked by a flash erase.
+  rx_buffer_size: 8192
 
 esp32_ble_tracker:
   scan_parameters:
@@ -47,9 +48,9 @@ bluetooth_proxy:
   active: false
   connection_slots: 4
 
-logger:
+#logger:
 #  baud_rate: 0
-  level: DEBUG
+#  level: DEBUG
 
 external_components:
   - source:
