@@ -59,5 +59,20 @@ TCP-UART-Server  ──UART──  ESP32-C3  ──loopback TCP──  ESPHome A
 - `logger.baud_rate: 0` (serial logging disabled — needed to avoid conflict).
 - `uart_api` config: port 6053, rx buffer 512.
 
+## Helper Scripts
+
+`prep_ota.py` and `toggle_ota.py` need `aioesphomeapi` and `pyserial`.
+They are in `requirements.txt` and install into the local `.venv`.
+
+```sh
+uv venv .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+source .venv/bin/activate        # or: .venv/bin/python ./prep_ota.py <ip>
+./prep_ota.py 192.168.1.50
+```
+
+Do not run them with the system `python3`. It is externally managed
+and has no `aioesphomeapi`, which gives `ModuleNotFoundError`.
+
 ## TODO
 - Support OTA

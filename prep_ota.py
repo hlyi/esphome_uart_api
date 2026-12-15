@@ -2,7 +2,7 @@
 """Prepare a bridge for OTA updates.
 
 Step 1: enable OTA mode through the ESPHome Native API (like toggle_ota.py).
-Step 2: over SSH, disable the UART bridge, set its port to 3232, enable it again.
+Step 2: over SSH, disable the UART bridge, set its port (default 3232), enable it again.
 """
 
 import os
@@ -24,11 +24,12 @@ Prepare the device at <ip> for OTA.
 Step 1 (option --enable-ota, default: skipped):
         turn OTA mode ON through the ESPHome Native API.
 Step 2: over SSH, in {_PARAMS_DIR},
-        send 0 to "enable", send 3232 to "port", then send 1 to "enable".
+        send 0 to "enable", send <bridge-port> to "port", then send 1 to "enable".
 Each step waits {int(STEP_DELAY * 1000)} ms before the next one.
 
 Options:
   --enable-ota        Run step 1 (turn OTA mode ON); skipped by default
+  --bridge-port PORT  UART bridge port for step 2 (default: 3232)
   --api-port PORT     ESPHome API port (default: 6053)
   --ssh-user USER     SSH user (default: root)
   --ssh-port PORT     SSH port (default: 22)
@@ -39,6 +40,7 @@ Options:
 Examples:
   prep_ota.py 192.168.1.50
   prep_ota.py 192.168.1.50 --enable-ota
+  prep_ota.py 192.168.1.50 --enable-ota --bridge-port 6053
   prep_ota.py 192.168.1.50 --ssh-user admin --ssh-password secret
 """
 
@@ -79,10 +81,10 @@ def _ssh_run(ip: str, user: str, port: int, password: str | None, remote: str) -
     return result.stdout.strip()
 
 
-def prep_uart_bridge(ip: str, user: str, port: int, password: str | None) -> None:
+def prep_uart_bridge(ip: str, user: str, port: int, password: str | None, bridge_port: int) -> None:
     steps = [
         f'cd {_PARAMS_DIR} && echo 0 > enable',
-        f'cd {_PARAMS_DIR} && echo 3232 > port',
+        f'cd {_PARAMS_DIR} && echo {bridge_port} > port',
         f'cd {_PARAMS_DIR} && echo 1 > enable',
     ]
 
@@ -106,6 +108,7 @@ def main() -> None:
         return
 
     ip = sys.argv[1]
+    bridge_port = int(_opt('--bridge-port', 3232))
     api_port = int(_opt('--api-port', 6053))
     ssh_user = _opt('--ssh-user', 'root')
     ssh_port = int(_opt('--ssh-port', 22))
@@ -129,15 +132,15 @@ def main() -> None:
 
     print(f'=== Step 2: set UART bridge parameters on {ip} ===')
     try:
-        prep_uart_bridge(ip, ssh_user, ssh_port, ssh_password)
+        prep_uart_bridge(ip, ssh_user, ssh_port, ssh_password, bridge_port)
     except (RuntimeError, FileNotFoundError) as err:
         print(f'Error: {err}')
         sys.exit(1)
 
     if enable_ota:
-        print('Done: OTA mode ON, UART bridge set to port 3232.')
+        print(f'Done: OTA mode ON, UART bridge set to port {bridge_port}.')
     else:
-        print('Done: UART bridge set to port 3232.')
+        print(f'Done: UART bridge set to port {bridge_port}.')
 
 
 if __name__ == '__main__':
