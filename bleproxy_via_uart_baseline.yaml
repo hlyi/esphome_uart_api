@@ -1,9 +1,14 @@
+#substitutions:
+#  prefixlc: ""
+#  prefixuc: ""
+#  espdev: ""
+
 esphome:
-  name: "bleproxy-via-uart"
-  friendly_name: "BLE Proxy Via UART"
+  name: "${prefixlc}bleproxy-via-uart"
+  friendly_name: "${prefixuc}BLE Proxy Via UART"
   project:
-    name: "Sengled.E39-G8C"
-    version: "1.0.0"
+    name: "Sengled_E39-G8C.${espdev}"
+    version: "1.1.0"
 #  platformio_options:
 #    board_build.flash_mode: dio
   on_boot:
@@ -42,9 +47,9 @@ bluetooth_proxy:
   active: false
   connection_slots: 4
 
-#logger:
+logger:
 #  baud_rate: 0
-#  level: DEBUG
+  level: DEBUG
 
 external_components:
   - source:

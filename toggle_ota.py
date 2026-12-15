@@ -163,20 +163,8 @@ def _open_transport(addr: str, baud: int):
     return serial.Serial(addr, baud, timeout=5)
 
 
-def main():
-    if '-h' in sys.argv or '--help' in sys.argv:
-        print(_USAGE, end='')
-        return
-    port = sys.argv[1] if len(sys.argv) > 1 else '/dev/ttyACM0'
-    state_str = sys.argv[2] if len(sys.argv) > 2 else 'on'
-    state = state_str.lower() in ('on', 'true', '1')
-    baud = 230400
-
-    if '--baud' in sys.argv:
-        idx = sys.argv.index('--baud')
-        if idx + 1 < len(sys.argv):
-            baud = int(sys.argv[idx + 1])
-
+def set_ota_state(port: str, state: bool, baud: int = 230400) -> None:
+    """Connect to the bridge and set the OTA mode switch. Raises RuntimeError on failure."""
     transport = _open_transport(port, baud)
 
     req = api_pb2.HelloRequest()
@@ -187,9 +175,8 @@ def main():
 
     msg_type, data = read_frame(transport)
     if msg_type != 2:
-        print(f'Error: expected HelloResponse (2), got {msg_type}')
         transport.close()
-        sys.exit(1)
+        raise RuntimeError(f'expected HelloResponse (2), got {msg_type}')
 
     hello = api_pb2.HelloResponse()
     hello.ParseFromString(data)
@@ -213,9 +200,8 @@ def main():
                 print(f'Found: {les.name} (key={les.key})')
 
     if switch_key is None:
-        print('Error: OTA mode switch not found')
         transport.close()
-        sys.exit(1)
+        raise RuntimeError('OTA mode switch not found')
 
     sc = api_pb2.SwitchCommandRequest()
     sc.key = switch_key
@@ -223,6 +209,27 @@ def main():
     transport.write(make_packet(33, sc.SerializeToString()))
     print(f'Sent command: switch=ON' if state else f'Sent command: switch=OFF')
     transport.close()
+
+
+def main():
+    if '-h' in sys.argv or '--help' in sys.argv:
+        print(_USAGE, end='')
+        return
+    port = sys.argv[1] if len(sys.argv) > 1 else '/dev/ttyACM0'
+    state_str = sys.argv[2] if len(sys.argv) > 2 else 'on'
+    state = state_str.lower() in ('on', 'true', '1')
+    baud = 230400
+
+    if '--baud' in sys.argv:
+        idx = sys.argv.index('--baud')
+        if idx + 1 < len(sys.argv):
+            baud = int(sys.argv[idx + 1])
+
+    try:
+        set_ota_state(port, state, baud)
+    except RuntimeError as err:
+        print(f'Error: {err}')
+        sys.exit(1)
 
 
 if __name__ == '__main__':
