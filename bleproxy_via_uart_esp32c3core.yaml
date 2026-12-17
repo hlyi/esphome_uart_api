@@ -1,7 +1,5 @@
-substitutions:
-  prefixlc: "library-"
-  prefixuc: "Library "
-  espdev: "WeAct_ESP32C3Core"
+uart_api:
+  use_address: 192.168.1.2
 
 output:
   - platform: gpio
@@ -34,4 +32,3 @@ interval:
 
 packages:
   func: !include "bleproxy_via_uart_baseline.yaml"
-
