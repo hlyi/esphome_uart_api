@@ -4,7 +4,7 @@ import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.components import uart
 from esphome.components.esp32 import add_idf_sdkconfig_option
-from esphome.const import CONF_ID, CONF_RX_BUFFER_SIZE, CONF_UART_ID
+from esphome.const import CONF_ID, CONF_RX_BUFFER_SIZE, CONF_UART_ID, CONF_USE_ADDRESS
 from esphome.core import CORE
 import esphome.final_validate as fv
 
@@ -20,6 +20,23 @@ CONF_RX_BUFFER_SIZE = "rx_buffer_size"
 CONF_DEBUG_ECHO = "debug_echo"
 CONF_STATUS_PIN = "status_pin"
 
+# Make the ESPHome CLI/dashboard use uart_api's use_address. The core only looks
+# at wifi, ethernet, modem and openthread, so patch CORE.address at import time.
+_orig_core_address = type(CORE).address.fget
+
+
+def _patched_core_address(self):
+    config = self.config or {}
+    bridge = config.get("uart_api")
+    if isinstance(bridge, dict) and (use_address := bridge.get(CONF_USE_ADDRESS)):
+        return use_address
+    return _orig_core_address(self)
+
+
+if not getattr(type(CORE), "_uart_api_address_patched", False):
+    type(CORE).address = property(_patched_core_address, type(CORE).address.fset)
+    type(CORE)._uart_api_address_patched = True
+
 # Hold one full 8 KB OTA upload block while flash erase blocks the CPU.
 MIN_UART_RX_BUFFER_SIZE = 8192
 
@@ -31,6 +48,7 @@ CONFIG_SCHEMA = (
             cv.Optional(CONF_OTA_PORT, default=3232): cv.port,
             cv.Optional(CONF_RX_BUFFER_SIZE, default=256): cv.int_range(min=64, max=2048),
             cv.Optional(CONF_DEBUG_ECHO, default=False): cv.boolean,
+            cv.Optional(CONF_USE_ADDRESS, default=f"{CORE.name}.local"): cv.string,
             cv.Optional(CONF_STATUS_PIN): pins.gpio_output_pin_schema,
         }
     )
