@@ -1,7 +1,7 @@
-#substitutions:
-#  prefixlc: ""
-#  prefixuc: ""
-#  espdev: ""
+substitutions:
+  prefixlc: ""
+  prefixuc: ""
+  espdev: ""
 
 esphome:
   name: "${prefixlc}bleproxy-via-uart"

@@ -3,8 +3,6 @@ substitutions:
   prefixuc: "Library "
   espdev: "WeAct_ESP32C3Core"
 
-<<: !include "bleproxy_via_uart_baseline.yaml"
-
 output:
   - platform: gpio
     id: led
@@ -33,4 +31,7 @@ interval:
             lambda: 'return !id(ota_mode_switch).state;'
           then:
             - light.toggle: led_light
+
+packages:
+  func: !include "bleproxy_via_uart_baseline.yaml"
 
